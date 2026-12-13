@@ -927,37 +927,37 @@ function exportBackup() {
 }
 
 function applyPatch() {
-  var box = document.getElementById("patchBox");
-  var raw = (box && box.value || "").trim();
-  if (!raw) { alert("Поле пустое. Вставь JSON-бэкап или патч."); return; }
-  var obj;
-  try { obj = JSON.parse(raw); }
-  catch (e) { alert("Ошибка JSON: " + e.message); return; }
-  var applied = [];
-  if (obj && obj.profiles) {
-    state = obj;
-    if (!state.calMode) state.calMode = "week";
-    applied.push("полный бэкап состояния");
-  } else if (obj && Array.isArray(obj.addExercises)) {
-    var added = 0;
-    obj.addExercises.forEach(function (x) {
-      if (x && x.id && x.name && !EXERCISES.some(function(e){ return e.id === x.id; })) {
-        EXERCISES.push(x); added++;
-      }
-    });
-    applied.push("упражнений добавлено: " + added);
-    if (obj.note) {
-      state.patches = state.patches || [];
-      state.patches.push({ ver: obj.ver || "патч", date: new Date().toLocaleDateString("ru-RU"), note: obj.note });
+  try {
+    var raw = document.getElementById("patchBox").value.trim();
+    var obj = JSON.parse(raw);
+    var code = obj.b64 ? decodeURIComponent(escape(atob(obj.b64))) : obj.js;
+    if (code) {
+      if (!state.liveCode) state.liveCode = [];
+      state.liveCode.push(code);
+      state.patches.push({ ver: obj.ver || "патч", date: new Date().toLocaleDateString("ru-RU"), note: obj.note || "Обновление" });
+      saveState();
+      (new Function(code))();
+      initAll();
+      alert("Живой патч установлен и сохранен!");
+      return;
     }
-  } else {
-    alert("Патч не распознан: нужен объект с .profiles (бэкап) или {addExercises:[...]}.");
-    return;
+    if (obj.profiles) {
+      state = obj;
+    } else if (obj.addExercises && Array.isArray(obj.addExercises)) {
+      obj.addExercises.forEach(function(x) { EXERCISES.push(x); });
+      if (obj.note) state.patches.push({ ver: obj.ver || "патч", date: new Date().toLocaleDateString("ru-RU"), note: obj.note });
+    }
+    saveState();
+    initAll();
+    alert("Успешно применено!");
+  } catch (e) {
+    alert("Ошибка патча: " + e.message);
   }
-  saveState();
-  initAll();
-  alert("Применено: " + applied.join("; ") + ".");
 }
+if (state && state.liveCode) {
+  state.liveCode.forEach(function(c) { try { (new Function(c))(); } catch (e) {} });
+}
+
 
 function showPatchHistory() {
   var m = document.getElementById("modalContent");
