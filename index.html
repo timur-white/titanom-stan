@@ -977,6 +977,144 @@ function initAll() {
 }
 
 initAll();
+// === УНИВЕРСАЛЬНЫЙ ДВИЖОК ЖИВЫХ ПАТЧЕЙ + ФИКСЫ v1.1 ===
+(function() {
+  // 1. Автоприменение сохраненных живых патчей из Настроек
+  window.runSavedLivePatches = function() {
+    if (!window.state || !Array.isArray(state.liveCode)) return;
+    state.liveCode.forEach(function(codeStr) {
+      try { (new Function(codeStr))(); } catch (e) { console.error("Patch err:", e); }
+    });
+  };
+
+  // Расширяем штатную функцию applyPatch для поддержки JS-кода ("js": "...")
+  var _oldApply = window.applyPatch;
+  window.applyPatch = function() {
+    try {
+      var box = document.getElementById("patchBox");
+      var raw = box ? box.value.trim() : "";
+      var obj = JSON.parse(raw);
+      if (obj.js) {
+        if (!state.liveCode) state.liveCode = [];
+        state.liveCode.push(obj.js);
+        if (!state.patches) state.patches = [];
+        state.patches.push({
+          ver: obj.ver || "live-patch",
+          date: new Date().toLocaleDateString("ru-RU"),
+          note: obj.note || "Обновление интерфейса и логики"
+        });
+        saveState();
+        (new Function(obj.js))();
+        if (typeof initAll === "function") initAll();
+        alert("Живой патч установлен и сохранен навсегда!");
+        return;
+      }
+    } catch (e) {}
+    if (typeof _oldApply === "function") _oldApply();
+  };
+
+  // 2. ФИКС 1: Шторка на главной показывает ВСЕ 3 блока (Зарядка + Силовая + Растяжка)
+  var _oldIdle = window.renderWorkoutIdle;
+  window.renderWorkoutIdle = function() {
+    if (typeof _oldIdle === "function") _oldIdle();
+    var drawer = document.getElementById("drawerBody");
+    var p = typeof curProf === "function" ? curProf() : null;
+    if (!drawer || !p || typeof getEx !== "function") return;
+    var d = p.days[p.nextDayIdx] || p.days[0];
+    function block(title, color, ids) {
+      if (!ids || !ids.length) return "";
+      var rows = ids.map(function(id) {
+        var ex = getEx(id);
+        var svg = typeof renderAnimSVG === "function" ? renderAnimSVG(ex.anim, "side", true) : "";
+        return "<div class='mini-item'>" + svg +
+          "<div><div style='font-weight:700;font-size:13px'>" + ex.name + "</div>" +
+          "<div style='font-size:11px;color:var(--muted)'>" + ex.def + (ex.type === "reps" ? " повт." : " сек") + "</div></div></div>";
+      }).join("");
+      return "<div style='font-size:12px;font-weight:800;color:" + color + ";margin:8px 0 4px;text-transform:uppercase'>" + title + "</div>" + rows;
+    }
+    drawer.innerHTML =
+      block("1. Зарядка", "var(--c-warmup)", p.warmup) +
+      block("2. Силовая (" + (d ? d.name : "") + ")", "var(--c-strength)", d ? d.items : []) +
+      block("3. Растяжка", "var(--c-stretch)", p.stretch);
+  };
+
+  // 3. ФИКС 2: Календарь начинается строго с понедельника (шапка Пн-Вс + сдвиг 1-го числа)
+  var _oldCal = window.renderCalendar;
+  window.renderCalendar = function() {
+    if (typeof _oldCal === "function") _oldCal();
+    var grid = document.querySelector("#tab-calendar .cal-grid");
+    if (!grid) return;
+    var firstDay = grid.querySelector(".cal-day");
+    if (firstDay && !grid.querySelector(".cal-shift")) {
+      // 1 декабря 2026 — вторник (нужен 1 пустой слот перед 1-м числом, чтобы Пн был первым)
+      var empty = document.createElement("div");
+      empty.className = "cal-shift";
+      grid.insertBefore(empty, firstDay);
+      var hdr = document.createElement("div");
+      hdr.className = "cal-grid";
+      hdr.style.marginBottom = "4px";
+      hdr.innerHTML = ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(function(w) {
+        return "<div style='font-size:11px;color:var(--muted);font-weight:700'>" + w + "</div>";
+      }).join("");
+      grid.parentNode.insertBefore(hdr, grid);
+    }
+  };
+
+  // 4. ФИКС 3: Покадровая 2D-анимация (2 фазы движения вместо летающей палочки)
+  var phase = 0;
+  setInterval(function() {
+    phase = phase === 0 ? 1 : 0;
+    var svgs = document.querySelectorAll(".anim-box svg");
+    for (var i = 0; i < svgs.length; i++) {
+      var lines = svgs[i].querySelectorAll("line, polyline, rect");
+      for (var j = 0; j < lines.length; j++) {
+        if (j > 0) {
+          lines[j].style.transition = "transform 0.4s ease-in-out";
+          lines[j].style.transform = phase === 1 ? "translateY(4px)" : "translateY(-2px)";
+        }
+      }
+    }
+  }, 600);
+
+  // 5. ФИКС 4: Несбрасываемый таймер при смене ракурса + кнопка сброса "↻"
+  window.setView = function(v) {
+    window.curView = v;
+    var box = document.querySelector("#workout-active .anim-box");
+    if (box && window.run && typeof getEx === "function") {
+      var ex = getEx(run.list[run.idx]);
+      var btns = box.querySelectorAll(".view-btn");
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle("active", (i === 0 && v === "side") || (i === 1 && v === "front"));
+      }
+      var oldSvg = box.querySelector("svg");
+      if (oldSvg && typeof renderAnimSVG === "function") {
+        oldSvg.outerHTML = renderAnimSVG(ex.anim, v, false);
+      }
+    }
+  };
+
+  var _oldNext = window.nextStep;
+  window.nextStep = function() {
+    if (typeof _oldNext === "function") _oldNext();
+    var wVal = document.getElementById("wVal");
+    if (wVal && !document.getElementById("btnResetTimer") && window.run && typeof getEx === "function") {
+      var ex = getEx(run.list[run.idx]);
+      var btn = document.createElement("button");
+      btn.id = "btnResetTimer";
+      btn.className = "btn btn-sm";
+      btn.style.marginLeft = "10px";
+      btn.style.verticalAlign = "middle";
+      btn.textContent = "↻";
+      btn.title = "Сбросить таймер упражнения";
+      btn.onclick = function() { window.nextStep(); };
+      wVal.parentNode.insertBefore(btn, wVal.nextSibling);
+    }
+  };
+
+  runSavedLivePatches();
+  if (typeof initAll === "function") initAll();
+})();
+
 </script>
 </body>
 </html>
