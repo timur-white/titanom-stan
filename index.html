@@ -1115,6 +1115,48 @@ initAll();
   if (typeof initAll === "function") initAll();
 })();
 
+window.applyPatch = function() {
+  try {
+    var obj = JSON.parse(document.getElementById("patchBox").value.trim());
+    var code = obj.b64 ? decodeURIComponent(escape(atob(obj.b64))) : obj.js;
+    if (code) {
+      if (!state.liveCode) state.liveCode = [];
+      state.liveCode.push(code);
+      state.patches.push({ ver: obj.ver || "патч", date: new Date().toLocaleDateString("ru-RU"), note: obj.note || "Обновление" });
+      saveState(); (new Function(code))();
+      if (typeof initAll === "function") initAll();
+      alert("Патч установлен!");
+    }
+  } catch (e) { alert("Ошибка патча: " + e.message); }
+};
+if (state.liveCode) state.liveCode.forEach(function(c){ try{(new Function(c))();}catch(e){} });
+
+window.calYear = 2026; window.calMonth = 11; window.isPaused = false; window.animFrame = 0;
+setInterval(function() {
+  window.animFrame = window.animFrame === 0 ? 1 : 0;
+  document.querySelectorAll(".anim-box").forEach(function(b) {
+    var t = b.getAttribute("data-anim"), v = b.getAttribute("data-view") || "side", s = b.querySelector("svg");
+    if (t && s) s.outerHTML = window.renderAnimSVG(t, v, false);
+  });
+}, 650);
+
+window.shiftMonth = function(d) {
+  window.calMonth += d;
+  if (window.calMonth < 0) { window.calMonth = 11; window.calYear--; }
+  if (window.calMonth > 11) { window.calMonth = 0; window.calYear++; }
+  window.renderCalendar();
+};
+
+window.togglePause = function() {
+  window.isPaused = !window.isPaused;
+  var b = document.getElementById("btnPause");
+  if (!b) return;
+  b.style.background = window.isPaused ? "#facc15" : "transparent";
+  b.style.color = window.isPaused ? "#000" : "#facc15";
+  b.style.boxShadow = window.isPaused ? "0 0 14px rgba(250,204,21,0.75)" : "none";
+  b.textContent = window.isPaused ? "▶ Продолжить" : "⏸ Пауза";
+};
+
 </script>
 </body>
 </html>
