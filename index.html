@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Трекер тренировок — Тимур и Настя</title>
+<style>
+  :root {
+    --bg: #000000; --card: #0c0d10; --card2: #14161c; --border: #222630;
+    --text: #f3f5f8; --muted: #8a93a6; --accent: #00e5ff;
+    --c-warmup: #f59e0b; --c-strength: #00e5ff; --c-stretch: #10b981;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; padding:0; width:100%; height:100%; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  #app { max-width:540px; width:100%; height:100dvh; margin:0 auto; display:flex; flex-direction:column;
+    background:var(--bg); position:relative; }
+  .topbar { display:flex; align-items:center; justify-content:space-between; padding:10px 14px;
+    border-bottom:1px solid var(--border); flex-shrink:0; background:var(--bg); }
+  .profile-switch { display:flex; align-items:center; gap:8px; background:var(--card);
+    border:1px solid var(--border); padding:6px 12px; border-radius:20px; cursor:pointer; }
+  .profile-badge { width:24px; height:24px; border-radius:50%; display:flex; align-items:center;
+    justify-content:center; background:var(--accent); color:#000; font-weight:700; font-size:13px; }
+  .topbar-title { font-weight:700; font-size:15px; }
+  .main { flex:1; overflow-y:auto; padding:12px 14px 86px; scrollbar-width:none; }
+  .main::-webkit-scrollbar { display:none; }
+  .tab-pane { display:none; animation:fadeIn .18s ease; }
+  .tab-pane.active { display:block; }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:16px;
+    padding:14px; margin-bottom:12px; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .btn { border:none; border-radius:12px; padding:12px 14px; font-weight:700; font-size:14px;
+    cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    color:var(--text); background:var(--card2); border:1px solid var(--border); transition:transform .1s ease; }
+  .btn:active { transform:scale(0.97); }
+  .btn-accent { background:var(--accent); color:#000; border-color:var(--accent); }
+  .btn-sm { padding:7px 11px; font-size:12px; border-radius:10px; }
+
+  .anim-box { width:100%; height:185px; background:#050608; border:1px solid var(--border);
+    border-radius:14px; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; position:relative; margin-bottom:10px; overflow:hidden; }
+  .anim-box svg .ex-body { animation:exPulse 1.1s ease-in-out infinite alternate;
+    transform-origin:50% 100%; }
+  @keyframes exPulse {
+    from { transform:translateY(0) scale(1); }
+    to   { transform:translateY(-4px) scale(1.03); }
+  }
+  .view-toggle { position:absolute; top:8px; right:8px; display:flex; gap:4px;
+    background:var(--card); padding:3px; border-radius:8px; border:1px solid var(--border); }
+  .view-btn { border:none; background:transparent; color:var(--muted); font-size:11px;
+    font-weight:600; padding:4px 8px; border-radius:6px; cursor:pointer; }
+  .view-btn.active { background:var(--accent); color:#000; }
+
+  .tech-box { background:var(--card2); border-left:3px solid var(--accent);
+    border-radius:10px; padding:12px 14px; margin:10px 0; }
+  .tech-line { font-size:16px; line-height:1.45; color:var(--text); margin:0 0 6px 0; font-weight:500; }
+  .tech-line:last-child { margin-bottom:0; }
+
+  .counter-wrap { display:flex; align-items:center; justify-content:center; gap:14px; margin:12px 0; }
+  .cnt-btn { width:54px; height:54px; border-radius:14px; font-size:26px; font-weight:700;
+    background:var(--card2); color:var(--text); border:1px solid var(--border); cursor:pointer; }
+  .cnt-val { font-size:38px; font-weight:800; min-width:72px; text-align:center; color:var(--accent); }
+  .progress-track { width:100%; height:10px; background:var(--card2); border-radius:6px;
+    overflow:hidden; margin:10px 0; }
+  .progress-fill { height:100%; background:var(--accent); width:0%; transition:width .25s linear; }
+
+  .drawer-header { display:flex; align-items:center; justify-content:space-between;
+    cursor:pointer; font-weight:700; font-size:14px; }
+  .drawer-body { display:none; margin-top:10px; border-top:1px solid var(--border); padding-top:8px; }
+  .drawer-body.open { display:block; }
+  .mini-item { display:flex; align-items:center; gap:10px; padding:7px 0;
+    border-bottom:1px solid #161922; }
+  .mini-item:last-child { border-bottom:none; }
+
+  .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; text-align:center; }
+  .cal-day { background:var(--card2); border:1px solid var(--border); border-radius:10px;
+    padding:6px 2px; cursor:pointer; min-height:52px; display:flex; flex-direction:column;
+    align-items:center; justify-content:space-between; }
+  .cal-day.selected { border-color:var(--accent); box-shadow:0 0 8px rgba(0,229,255,.35); }
+  .dots { display:flex; gap:3px; height:6px; }
+  .dot { width:6px; height:6px; border-radius:50%; opacity:0.2; }
+  .dot.on { opacity:1; }
+
+  .nav { position:fixed; bottom:0; left:50%; transform:translateX(-50%);
+    width:100%; max-width:540px; height:68px; background:#050608;
+    border-top:1px solid var(--border); display:grid;
+    grid-template-columns:repeat(4, minmax(0,1fr)); gap:6px;
+    padding:6px 8px; z-index:20; }
+  .nav.hidden { display:none; }
+  .nav-btn { background:var(--card); border:1px solid var(--border); border-radius:12px;
+    color:var(--muted); display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:2px; padding:4px 2px; cursor:pointer; transition:all .2s ease;
+    min-width:0; overflow:hidden; }
+  .nav-btn svg { width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:2; flex-shrink:0; }
+  .nav-btn span { font-size:10px; font-weight:600; line-height:1.1; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+  .nav-btn.active { color:var(--accent); border-color:var(--accent);
+    box-shadow:0 0 12px color-mix(in srgb, var(--accent) 45%, transparent);
+    transform:translateY(-4px); background:#091218; }
+
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.86); display:none;
+    align-items:center; justify-content:center; padding:14px; z-index:50; }
+  .modal.open { display:flex; }
+  .modal-card { background:var(--card); border:1px solid var(--border); border-radius:16px;
+    width:100%; max-width:500px; max-height:85dvh; overflow-y:auto; padding:14px; }
+  input, select, textarea { background:var(--card2); border:1px solid var(--border);
+    color:var(--text); border-radius:10px; padding:9px 11px; font-size:14px; width:100%; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="profile-switch" onclick="toggleProfile()">
+      <div class="profile-badge" id="topAvatar">⚡</div>
+      <div>
+        <div class="topbar-title" id="topName">Тимур</div>
+        <div style="font-size:11px;color:var(--muted)">Нажми для смены профиля</div>
+      </div>
+    </div>
+    <div id="topStatus" style="font-size:12px;color:var(--accent);font-weight:700">День 2 • Очередь</div>
+  </div>
+
+  <div class="main">
+    <div id="tab-workout" class="tab-pane active">
+      <div id="workout-idle">
+        <div class="card">
+          <div class="row" style="margin-bottom:8px">
+            <span style="font-size:12px;color:var(--muted)">Выбранный день:</span>
+            <select id="daySelect" style="width:auto;padding:5px 10px;font-weight:700" onchange="selectDay(this.value)"></select>
+          </div>
+          <div class="anim-box" id="previewAnim"></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px">
+            <button class="btn" id="btnStartWarmup" style="border-color:var(--c-warmup);color:var(--c-warmup)" onclick="startStage('warmup')">Зарядка</button>
+            <button class="btn" id="btnStartStrength" style="border-color:var(--c-strength);color:var(--c-strength)" onclick="startStage('strength')">Силовая</button>
+            <button class="btn" id="btnStartStretch" style="border-color:var(--c-stretch);color:var(--c-stretch)" onclick="startStage('stretch')">Растяжка</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="drawer-header" onclick="toggleDrawer()">
+            <span>Состав тренировки и миниатюры</span>
+            <span id="drawerArrow">▼</span>
+          </div>
+          <div class="drawer-body" id="drawerBody"></div>
+        </div>
+      </div>
+      <div id="workout-active" style="display:none"></div>
+    </div>
+
+    <div id="tab-calendar" class="tab-pane"></div>
+    <div id="tab-builder" class="tab-pane"></div>
+    <div id="tab-settings" class="tab-pane"></div>
+  </div>
+
+  <nav class="nav" id="bottomNav">
+    <button class="nav-btn active" data-tab="workout" onclick="switchTab('workout')">
+      <svg viewBox="0 0 24 24"><path d="M6 7v10M18 7v10M2 9v6M22 9v6M6 12h12"/></svg>
+      <span>Тренировка</span>
+    </button>
+    <button class="nav-btn" data-tab="calendar" onclick="switchTab('calendar')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      <span>Календарь</span>
+    </button>
+    <button class="nav-btn" data-tab="builder" onclick="switchTab('builder')">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      <span>Конструктор</span>
+    </button>
+    <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Настройки</span>
+    </button>
+  </nav>
+</div>
+
+<div class="modal" id="modalBox"><div class="modal-card" id="modalContent"></div></div>
+
+<script>
+/* ===== КАТАЛОГ: 100 упражнений (40 исходных + 60 новых, только дом) ===== */
+const CAT_RAW = [
+  ["Отжимания классические","Грудь","reps",15,"push","Руки чуть шире плеч.\nЛокти под 45° к корпусу.\nСпина прямая, таз не провисает."],
+  ["Отжимания с ногами на диване","Грудь","reps",15,"push","Носки на возвышении, ладони на полу.\nОпускайся грудью почти до пола.\nМощный выдох на подъеме."],
+  ["Отжимания с широкой постановкой","Грудь","reps",15,"push","Ладони на 15–20 см шире плеч.\nЛокти разводи в стороны.\nРастягивай грудные в нижней точке."],
+  ["Отжимания узким хватом (алмазные)","Грудь","reps",12,"push","Большие и указательные пальцы касаются.\nЛокти идут строго вдоль ребер.\nАкцент на центр груди и трицепс."],
+  ["Жим гантелей лежа на полу","Грудь","reps",15,"press","Лопатки сведены, ноги согнуты.\nОпускай локти под 45° до касания пола.\nВыжимай гантели вверх без стука."],
+  ["Разведение гантелей лежа на полу","Грудь","reps",15,"fly","Локти слегка согнуты и зафиксированы.\nРазводи руки в стороны до касания пола.\nСводи руки, напрягая грудные."],
+  ["Пуловер с гантелью лежа на полу","Грудь","reps",15,"press","Держи одну гантель двумя руками.\nОпускай за голову на чуть согнутых руках.\nВозвращай к груди силой широчайших."],
+  ["Тяга двух гантелей в наклоне","Спина","reps",15,"row","Наклон корпуса 45°, спина прямая.\nТяни гантели к поясу, а не к груди.\nСводи лопатки в верхней точке."],
+  ["Тяга гантели одной рукой в наклоне","Спина","reps",15,"row","Упрись коленом и рукой в диван.\nСпина параллельна полу.\nТяни локоть строго вверх вдоль корпуса."],
+  ["Лодочка (гиперэкстензия на полу)","Спина","reps",15,"stretch","Лежа на животе, руки вытянуты вперед.\nОдновременно оторви грудь и бедра.\nЗадержись на 1 сек, шея ровная."],
+  ["Армейский жим гантелей стоя","Плечи","reps",12,"press","Гантели у плеч, пресс и ягодицы напряжены.\nВыжимай гантели строго вертикально.\nНе прогибайся в пояснице."],
+  ["Махи гантелями в стороны стоя","Плечи","reps",15,"fly","Корпус чуть наклонен вперед.\nПоднимай руки через стороны до параллели.\nМизинцы чуть выше больших пальцев."],
+  ["Разведение гантелей в наклоне (задняя дельта)","Плечи","reps",15,"fly","Наклони корпус почти параллельно полу.\nРазводи гантели строго в стороны.\nНе своди лопатки слишком сильно."],
+  ["Тяга гантелей к подбородку (протяжка)","Плечи","reps",15,"row","Веди гантели вдоль тела вверх.\nЛокти всегда идут выше кистей.\nПоднимай до уровня груди."],
+  ["Сгибание рук на бицепс стоя","Руки","reps",15,"curl","Локти прижаты к бокам корпуса.\nПоднимай гантели без раскачки спины.\nВверху напряги бицепс на 1 сек."],
+  ["Молотки с гантелями стоя","Руки","reps",15,"curl","Ладони смотрят друг на друга.\nСгибай руки в локтях до плеч.\nУкрепляет бицепс и предплечья."],
+  ["Французский жим лежа на полу","Руки","reps",15,"press","Руки вытянуты вертикально вверх.\nСгибай только локти к ушам.\nПлечи остаются неподвижными."],
+  ["Обратные отжимания от дивана","Руки","reps",15,"push","Ладони на краю дивана за спиной.\nОпускай таз вдоль опоры вниз.\nВыжимай себя вверх силой трицепса."],
+  ["Фронтальные приседания с гантелями","Ноги","reps",15,"squat","Гантели на плечах, спина прямая.\nОтводи таз назад, колени по носкам.\nОпускайся до параллели бедер с полом."],
+  ["Приседания Плие (широкая стойка)","Ноги","reps",15,"squat","Ноги широко, носки развернуты на 45°.\nОдна гантель в опущенных руках.\nРаскрывает внутреннюю поверхность бедра."],
+  ["Болгарские выпады (нога на диване)","Ноги","reps",12,"lunge","Подъем задней стопы на диване.\nПриседай на передней ноге до угла 90°.\nКолено не заваливается внутрь."],
+  ["Выпады назад с гантелями","Ноги","reps",12,"lunge","Шаг назад, опусти заднее колено к полу.\nУгол в обоих коленях 90 градусов.\nОтталкивайся пяткой передней ноги."],
+  ["Румынская тяга с гантелями","Ноги","reps",15,"hinge","Колени чуть согнуты и зафиксированы.\nОтводи таз назад с идеально прямой спиной.\nОпускай гантели вдоль голеней до натяжения."],
+  ["Ягодичный мостик лежа на полу","Ноги","reps",20,"bridge","Стопы на ширине плеч ближе к тазу.\nГантели на сгибе бедер.\nВыжимай таз вверх с паузой 1 сек."],
+  ["Подъем прямых ног лежа на полу","Пресс","reps",15,"abs","Поясница плотно прижата к полу.\nПоднимай ноги до 90° и опускай плавно.\nНе бросай пятки на пол."],
+  ["Скручивания Велосипед","Пресс","reps",20,"abs","Поочередно тянись локтем к колену.\nВторую ногу выпрямляй над полом.\nРаботает прямая и косые мышцы."],
+  ["Складка (V-подъемы)","Пресс","reps",15,"abs","Одновременно поднимай корпус и ноги.\nТянись ладонями к носкам вверху.\nКонтролируй опускание."],
+  ["Планка на предплечьях","Пресс","time",60,"plank","Локти строго под плечами.\nПодкрути таз вперед, напряги ягодицы.\nДыши глубоко, не проваливай поясницу."],
+  ["Боковая планка","Пресс","time",40,"plank","Опора на предплечье и ребро стопы.\nТело вытянуто в струну.\nУдерживай таз высоко."],
+  ["Русский твист с гантелью сидя","Пресс","reps",20,"abs","Сидя на ягодицах, спина прямая под 45°.\nПоворачивай корпус с гантелью в стороны.\nСкручивай именно грудной отдел."],
+  ["Подтягивания классические прямым хватом","Турник","reps",10,"pullup","Хват чуть шире плеч.\nТянись грудью к перекладине.\nОпускайся плавно без рывков."],
+  ["Складка сидя с прямыми ногами","Растяжка","time",60,"stretch","Ноги прямые, носки натянуты на себя.\nТянись животом к бедрам с прямой спиной.\nНа каждом выдохе опускайся глубже."],
+  ["Глубокий выпад Ящерица (продольный)","Растяжка","time",60,"stretch","Переднее колено над пяткой (90°).\nЗаднее колено на полу, таз вниз.\nРастягивает сгибатели бедра."],
+  ["Полушпагат (складка к передней ноге)","Растяжка","time",60,"stretch","Выпрями переднюю ногу из выпада.\nНосок на себя, наклон с ровной спиной.\nТянется задняя поверхность бедра."],
+  ["Бабочка сидя у стены (поперечный)","Растяжка","time",60,"stretch","Прижми поясницу и лопатки к стене.\nСтопы вместе, колени мягко в стороны.\nБезопасно раскрывает таз без нагрузки на спину."],
+  ["Поза Кобра (раскрытие грудного отдела)","Растяжка","time",45,"stretch","Лежа на животе, выпрями руки.\nОпусти плечи вниз от ушей.\nЯгодицы расслаблены, прогиб в груди."],
+  ["Мостик лежа с пола","Растяжка","time",30,"bridge","Стопы у таза, ладони у плеч.\nВыжми таз и грудь вверх, рот приоткрыт.\nСмотри на ладони, не зажимай челюсти."],
+  ["Поза ребенка (разгрузка поясницы)","Растяжка","time",60,"stretch","Сядь ягодицами на пятки.\nВытяни руки вперед по полу.\nПолностью расслабь спину и шею."],
+  ["Круговые вращения прямыми руками","Зарядка","time",40,"stand","10 больших кругов вперед и 10 назад.\nРазогревает плечевые суставы.\nДержи корпус ровно."],
+  ["Прыжки Джампинг-джек (разгон пульса)","Зарядка","time",45,"stand","Прыжок ноги врозь — хлопок над головой.\nБодрый темп для разогрева всего тела."],
+
+  /* ===== 60 новых: дом, вес тела / гантели / турник / растяжка / зарядка ===== */
+  ["Отжимания с паузой внизу","Грудь","reps",12,"push","Опустись в нижнюю точку.\nЗадержи 2 сек на 2 см от пола.\nВыжми себя мощно вверх."],
+  ["Отжимания «паук»","Грудь","reps",12,"push","В нижней точке подтяни колено к локтю.\nЧередуй стороны каждый раз.\nКорпус не проворачивай."],
+  ["Отжимания «Т-поворот»","Грудь","reps",10,"push","После отжимания вытяни руку вверх.\nРазворачивай корпус в боковую планку.\nЧередуй стороны."],
+  ["Отжимания с хлопком","Грудь","reps",8,"push","Мощно оттолкнись от пола.\nХлопни ладонями в воздухе.\nПриземлись мягко на согнутые локти."],
+  ["Отжимания на кулаках","Грудь","reps",12,"push","Кулаки строго под плечами.\nКостяшки указательного и среднего пальцев.\nДержи запястья прямыми."],
+  ["Негативные отжимания","Грудь","reps",8,"push","Из верхней точки опускайся 4 сек.\nКолени на полу, если тяжело.\nВверх возвращайся с помощью."],
+  ["Жим гантелей одной рукой лежа","Грудь","reps",12,"press","Одна гантель, вторая рука на полу.\nНе разворачивай корпус.\nВыжимай строго вверх."],
+  ["Разведение гантелей в наклоне на грудь","Грудь","reps",15,"fly","Наклон 45°, гантели под грудью.\nРазводи руки в стороны.\nСводи с паузой в верхней точке."],
+  ["Тяга гантелей к поясу стоя","Спина","reps",15,"row","Наклон 45°, спина прямая.\nТяни гантели к поясу.\nЛокти идут вдоль корпуса."],
+  ["Тяга гантели в планке","Спина","reps",12,"row","Планка на прямых руках.\nПоочередно тяни гантель к поясу.\nТаз не заваливай."],
+  ["Пуловер с гантелью на диване","Спина","reps",12,"press","Ляг поперек дивана лопатками.\nОпускай гантель за голову.\nРастягивай широчайшие."],
+  ["Супермен с паузой","Спина","time",40,"stretch","Лежа на животе, руки вперед.\nПодними грудь и ноги.\nДержи 2 сек, опустись."],
+  ["Пловец (попеременные руки/ноги)","Спина","time",40,"stretch","Лежа на животе.\nПопеременно поднимай противоположные руку и ногу.\nДыши ровно."],
+  ["Тяга резинки/полотенца к груди","Спина","reps",15,"row","Полотенце за стопами, концы в руках.\nТяни к груди, сводя лопатки.\nМедленно возвращай."],
+  ["Обратная гиперэкстензия на диване","Спина","reps",12,"stretch","Ляг бедрами на край дивана.\nОпусти корпус вниз.\nПоднимай ноги и корпус одновременно."],
+  ["Махи гантелями перед собой","Плечи","reps",15,"fly","Гантели у бедер.\nПоднимай прямые руки до уровня глаз.\nОпускай медленно."],
+  ["Жим Арнольда сидя","Плечи","reps",12,"press","Гантели у подбородка ладонями к себе.\nРазворачивай и выжимай вверх.\nОбратно тем же путем."],
+  ["Разведение гантелей в наклоне сидя","Плечи","reps",15,"fly","Сидя, наклон корпуса к коленям.\nРазводи руки в стороны.\nЗадняя дельта в фокусе."],
+  ["Подъем гантелей над головой одной рукой","Плечи","reps",12,"press","Гантель у плеча.\nВыжимай строго вверх.\nКорпус не заваливай."],
+  ["Круговые вращения гантелями","Плечи","time",40,"stand","Руки в стороны с гантелями.\nМалые круги вперед 10 раз.\nЗатем назад 10 раз."],
+  ["Отведение рук с гантелями назад","Плечи","reps",15,"fly","Наклон 45°, руки вдоль тела.\nОтводи прямые руки назад.\nСводи лопатки."],
+  ["Подъем гантелей на бицепс с супинацией","Руки","reps",12,"curl","Старт ладонями к корпусу.\nПри подъеме разворачивай ладони вверх.\nПик — напряги бицепс."],
+  ["Концентрированный подъем на бицепс","Руки","reps",12,"curl","Сидя, локоть упирается в бедро.\nПоднимай гантель к плечу.\nОпускай медленно."],
+  ["Молотки сидя","Руки","reps",15,"curl","Сидя, спина прямая.\nЛадони смотрят друг на друга.\nБез раскачки."],
+  ["Разгибание руки с гантелью из-за головы","Руки","reps",12,"press","Гантель двумя руками за головой.\nРазгибай только локти.\nПлечи неподвижны."],
+  ["Кикбэк с гантелью в наклоне","Руки","reps",15,"press","Наклон 45°, локоть прижат.\nРазгибай руку назад.\nВ верхней точке — пауза."],
+  ["Обратные отжимания от пола","Руки","reps",12,"push","Сидя на полу, ладони за спиной.\nПоднимай таз и сгибай локти.\nОпускайся до угла 90°."],
+  ["Отжимания «алмазные» с колен","Руки","reps",12,"push","Колени на полу, руки узко.\nЛокти вдоль ребер.\nАкцент на трицепс."],
+  ["Приседания с паузой внизу","Ноги","reps",15,"squat","Опустись до параллели.\nЗадержи 2 сек.\nВыжми вверх через пятки."],
+  ["Приседания «сумо» с гантелью","Ноги","reps",15,"squat","Ноги широко, носки в стороны.\nГантель между ног.\nКолени по носкам."],
+  ["Выпады вперед с гантелями","Ноги","reps",12,"lunge","Шаг вперед, опусти колено.\nОба колена под 90°.\nТолкайся передней пяткой."],
+  ["Выпады в сторону","Ноги","reps",12,"lunge","Широкий шаг в сторону.\nПриседай на опорной ноге.\nВторая прямая."],
+  ["Болгарские выпады с гантелями","Ноги","reps",12,"lunge","Задняя стопа на диване.\nГантели в руках.\nПриседай на передней ноге."],
+  ["Ягодичный мостик на одной ноге","Ноги","reps",12,"bridge","Одна стопа на полу.\nВторая нога вытянута.\nВыжимай таз вверх."],
+  ["Румынская тяга на одной ноге","Ноги","reps",12,"hinge","Одна нога опорная, чуть согнута.\nНаклоняйся с прямой спиной.\nГантель вдоль голени."],
+  ["Подъем на носки с гантелями","Ноги","reps",20,"squat","Стоя, гантели в руках.\nПоднимайся на носки.\nПауза вверху 1 сек."],
+  ["Приседания с прыжком","Ноги","reps",10,"squat","Присядь до параллели.\nВыпрыгни вверх.\nМягкое приземление."],
+  ["Зашагивания на диван","Ноги","reps",12,"lunge","Одна нога на диване.\nПоднимайся силой передней ноги.\nНе отталкивайся задней."],
+  ["Стульчик у стены","Ноги","time",45,"squat","Спина у стены, бедра параллельны полу.\nКолени под 90°.\nДыши ровно."],
+  ["Подъем ног в висе на турнике","Пресс","reps",10,"abs","Вис на турнике.\nПоднимай прямые ноги до параллели.\nОпускай медленно."],
+  ["Подъем коленей в висе","Пресс","reps",12,"abs","Вис на турнике.\nПодтягивай колени к груди.\nБез раскачки."],
+  ["Скручивания с гантелью","Пресс","reps",15,"abs","Лежа на спине, гантель у груди.\nПоднимай лопатки с пола.\nВерхняя точка — пауза."],
+  ["Обратные скручивания","Пресс","reps",15,"abs","Лежа на спине, ноги согнуты.\nПоднимай таз к груди.\nОпускай медленно."],
+  ["Планка с подъемом руки","Пресс","time",40,"plank","Планка на прямых руках.\nПоочередно поднимай руку вперед.\nТаз не заваливай."],
+  ["Боковая планка с поворотом","Пресс","time",30,"plank","Боковая планка на предплечье.\nПоворачивай корпус вниз.\nВозвращайся в исходное."],
+  ["«Мертвый жук»","Пресс","reps",12,"abs","Лежа на спине, руки вверх.\nОпускай противоположные руку и ногу.\nПоясница прижата."],
+  ["«Альпинист»","Пресс","time",40,"abs","Планка на прямых руках.\nПоочередно подтягивай колени к груди.\nТемп бодрый."],
+  ["Косые скручивания стоя","Пресс","reps",20,"abs","Стоя, руки за головой.\nНаклоняйся в стороны.\nРаботают косые."],
+  ["Наклоны в стороны с гантелью","Пресс","reps",15,"abs","Гантель в одной руке.\nНаклоняйся в сторону гантели.\nВторая рука за головой."],
+  ["Подтягивания обратным хватом","Турник","reps",8,"pullup","Хват снизу на ширине плеч.\nТянись грудью к перекладине.\nОпускайся плавно."],
+  ["Подтягивания с резинкой","Турник","reps",10,"pullup","Резинка под коленом или стопой.\nТянись вверх.\nПомогает на старте."],
+  ["Австралийские подтягивания (низкая перекладина)","Турник","reps",12,"row","Ляг под перекладиной.\nТянись грудью к ней.\nТело прямое."],
+  ["Вис на турнике","Турник","time",45,"pullup","Виси на прямых руках.\nПлечи чуть напряжены.\nДыши ровно."],
+  ["Поза кошки-коровы","Растяжка","time",40,"stretch","На четвереньках.\nПрогибай и округляй спину.\nПлавно, без рывков."],
+  ["Наклон к прямым ногам стоя","Растяжка","time",45,"stretch","Ноги прямые, носки на себя.\nТянись животом к бедрам.\nКолени не сгибай."],
+  ["Растяжка квадрицепса стоя","Растяжка","time",30,"stretch","Стоя на одной ноге.\nЗахвати стопу сзади.\nКолени вместе."],
+  ["Растяжка грудного отдела у стены","Растяжка","time",40,"stretch","Предплечье на стене под 90°.\nПоворачивай корпус в сторону.\nМеняй стороны."],
+  ["Растяжка шеи","Растяжка","time",30,"stretch","Наклоняй голову в стороны.\nПомогай рукой мягко.\nДыши глубоко."],
+  ["Поза голубя сидя","Растяжка","time",45,"stretch","Одна нога согнута впереди.\nВторая вытянута назад.\nТаз к полу."],
+  ["Растяжка икр у стены","Растяжка","time",30,"stretch","Руки на стене.\nЗадняя нога прямая, пятка на полу.\nНаклоняйся вперед."],
+  ["Вращения в голеностопе","Зарядка","time",30,"stand","Одна нога на носке.\nКруговые движения стопой.\nМеняй стороны."],
+  ["Круговые вращения тазом","Зарядка","time",30,"stand","Руки на поясе.\nКруги тазом в обе стороны.\nДыши ровно."],
+  ["Наклоны головы","Зарядка","time",30,"stand","Медленные наклоны вперед-назад.\nВ стороны.\nБез резких движений."],
+  ["Махи руками в стороны","Зарядка","time",30,"stand","Прямые руки в стороны.\nМахи вперед-назад.\nАмплитуда растет."]
+];
+
+const EXERCISES = CAT_RAW.map(function(x, idx) {
+  return { id: "ex_" + (idx + 1), name: x[0], cat: x[1], type: x[2], def: x[3], anim: x[4], tech: x[5] };
+});
+
+/* ===== SVG-анимация: два кадра на каждый тип, оба ракурса ===== */
+function renderAnimSVG(animType, view, mini) {
+  view = view || "side";
+  var w = mini ? 38 : 150, h = mini ? 38 : 150;
+  var c = "var(--accent)";
+  var poses = {
+    push: {
+      side: '<line x1="15" y1="125" x2="135" y2="125" stroke="#2a303d" stroke-width="3"/><circle cx="115" cy="95" r="8" fill="'+c+'"/><line x1="110" y1="102" x2="35" y2="120" stroke="#fff" stroke-width="5" stroke-linecap="round"/><line x1="102" y1="104" x2="102" y2="125" stroke="'+c+'" stroke-width="4" stroke-linecap="round"/>',
+      side2:'<line x1="15" y1="125" x2="135" y2="125" stroke="#2a303d" stroke-width="3"/><circle cx="115" cy="110" r="8" fill="'+c+'"/><line x1="110" y1="116" x2="35" y2="122" stroke="#fff" stroke-width="5" stroke-linecap="round"/><line x1="102" y1="116" x2="102" y2="125" stroke="'+c+'" stroke-width="4" stroke-linecap="round"/>',
+      front:'<circle cx="75" cy="55" r="10" fill="'+c+'"/><line x1="45" y1="75" x2="105" y2="75" stroke="#fff" stroke-width="6" stroke-linecap="round"/><polyline points="45,75 30,95 42,115" fill="none" stroke="'+c+'" stroke-width="4"/><polyline points="105,75 120,95 108,115" fill="none" stroke="'+c+'" stroke-width="4"/>',
+      front2:'<circle cx="75" cy="70" r="10" fill="'+c+'"/><line x1="45" y1="85" x2="105" y2="85" stroke="#fff" stroke-width="6" stroke-linecap="round"/><polyline points="45,85 30,105 42,118" fill="none" stroke="'+c+'" stroke-width="4"/><polyline points="105,85 120,105 108,118" fill="none" stroke="'+c+'" stroke-width="4"/>'
+    },
+    row: {
+      side:'<circle cx="112" cy="58" r="8" fill="'+c+'"/><line x1="105" y1="64" x2="55" y2="85" stroke="#fff" stroke-width="5" stroke-linecap="round"/><polyline points="55,85 45,128" fill="none" stroke="#fff" stroke-width="5"/><polyline points="95,68 85,95 85,112" fill="none" stroke="'+c+'" stroke-width="4"/><rect x="75" y="108" width="20" height="7" rx="2" fill="'+c+'"/>',
+      side2:'<circle cx="112" cy="58" r="8" fill="'+c+'"/><line x1="105" y1="64" x2="55" y2="85" stroke="#fff" stroke-width="5" stroke-linecap="round"/><polyline points="55,85 45,128" fill="none" stroke="#fff" stroke-width="5"/><polyline points="98,66 80,84 80,100" fill="none" stroke="'+c+'" stroke-width="4"/><rect x="70" y="96" width="20" height="7" rx="2" fill="'+c+'"/>',
+      front:'<circle cx="75" cy="48" r="9" fill="'+c+'"/><line x1="50" y1="68" x2="100" y2="68" stroke="#fff" stroke-width="6"/><line x1="50" y1="68" x2="46" y2="105" stroke="'+c+'" stroke-width="4"/><line x1="100" y1="68" x2="104" y2="105" stroke="'+c+'" stroke-width="4"/><rect x="36" y="102" width="20" height="7" rx="2" fill="'+c+'"/><rect x="94" y="102" width="20" height="7" rx="2" fill="'+c+'"/>',
+      front2:'<circle cx="75" cy="48" r="9" fill="'+c+'"/><line x1="50" y1="68" x2="100" y2="68" stroke="#fff" stroke-width="6"/><line x1="58" y1="70" x2="54" y2="95" stroke="'+c+'" stroke-width="4"/><line x1="92" y1="70" x2="96" y2="95" stroke="'+c+'" stroke-width="4"/><rect x="44" y="92" width="20" height="7" rx="2" fill="'+c+'"/><rect x="86" y="92" width="20" height="7" rx="2" fill="'+c+'"/>'
+    },
+    press: {
+      side:'<circle cx="75" cy="36" r="8" fill="'+c+'"/><line x1="75" y1="45" x2="75" y2="132" stroke="#fff" stroke-width="5"/><line x1="75" y1="52" x2="75" y2="20" stroke="'+c+'" stroke-width="4"/><rect x="65" y="14" width="20" height="7" rx="2" fill="'+c+'"/>',
+      side2:'<circle cx="75" cy="36" r="8" fill="'+c+'"/><line x1="75" y1="45" x2="75" y2="132" stroke="#fff" stroke-width="5"/><line x1="75" y1="52" x2="75" y2="36" stroke="'+c+'" stroke-width="4"/><rect x="65" y="30" width="20" height="7" rx="2" fill="'+c+'"/>',
+      front:'<circle cx="75" cy="42" r="9" fill="'+c+'"/><line x1="52" y1="60" x2="98" y2="60" stroke="#fff" stroke-width="6"/><line x1="75" y1="60" x2="75" y2="98" stroke="#fff" stroke-width="5"/><line x1="52" y1="60" x2="44" y2="32" stroke="'+c+'" stroke-width="4"/><line x1="98" y1="60" x2="106" y2="32" stroke="'+c+'" stroke-width="4"/><rect x="34" y="26" width="20" height="7" rx="2" fill="'+c+'"/><rect x="96" y="26" width="20" height="7" rx="2" fill="'+c+'"/>',
+      front2:'<circle cx="75" cy="42" r="9" fill="'+c+'"/><line x1="52" y1="60" x2="98" y2="60" stroke="#fff" stroke-width="6"/><line x1="75" y1="60" x2="75" y2="98" stroke="#fff" stroke-width="5"/><line x1="52" y1="60" x2="44" y2="48" stroke="'+c+'" stroke-width="4"/><line x1="98" y1="60" x2="106" y2="48" stroke="'+c+'" stroke-width="4"/><rect x="34" y="42" width="20" height="7" rx="2" fill="'+c+'"/><rect x="96" y="42" width="20" height="7" rx="2" fill="'+c+'"/>'
+    },
+    fly: {
+      side:'<circle cx="75" cy="36" r="8" fill="'+c+'"/><line x1="75" y1="45" x2="75" y2="132" stroke="#fff" stroke-width="5"/><line x1="75" y1="54" x2="108" y2="54" stroke="'+c+'" stroke-width="4"/><rect x="102" y="50" width="16" height="7" rx="2" fill="'+c+'"/>',
+      side2:'<circle cx="75" cy="36" r="8" fill="'+c+'"/><line x1="75" y1="45" x2="75" y2="132" stroke="#fff" stroke-width="5"/><line x1="75" y1="54" x2="118" y2="40" stroke="'+c+'" stroke-width="4"/><rect x="112" y="36" width="16" height="7" rx="2" fill="'+c+'"/>',
+      front:'<circle cx="75" cy="40" r="9" fill="'+c+'"/><line x1="75" y1="50" x2="75" y2="95" stroke="#fff" stroke-width="5"/><line x1="75" y1="55" x2="25" y2="55" stroke="'+c+'" stroke-width="4"/><line x1="75" y1="55" x2="125" y2="55" stroke="'+c+'" stroke-width="4"/><rect x="14" y="51" width="16" height="7" rx="2" fill="'+c+'"/><rect x="120" y="51" width="16" height="7" rx="2" fill="'+c+'"/>',
+      front2:'<circle cx="75" cy="40" r="9" fill="'+c+'"/><line x1="75" y1="50" x2="75" y2="95" stroke="#fff" stroke-width="5"/><line x1="75" y1="55" x2="30" y2="35" stroke="'+c+'" stroke-width="4"/><line x1="75" y1="55" x2="120" y2="35" stroke="'+c+'" stroke-width="4"/><rect x="20" y="30" width="16" height="7" rx="2" fill="'+c+'"/><rect x="114" y="30" width="16" height="7" rx="2" fill="'+c+'"/>'
+    },
+    squat: {
+      side:'<circle cx="88" cy="46" r="8" fill="'+c+'"/><polyline points="84,54 58,86 88,92 84,132" fill="none" stroke="#fff" stroke-width="5"/><line x1="84" y1="58" x2="112" y2="62" stroke="'+c+'" stroke-width="4"/>',
+      side2:'<circle cx="88" cy="70" r="8" fill="'+c+'"/><polyline points="84,78 60,100 96,106 96,132" fill="none" stroke="#fff" stroke-width="5"/><line x1="84" y1="82" x2="112" y2="86" stroke="'+c+'" stroke-width="4"/>',
+      front:'<circle cx="75" cy="44" r="9" fill="'+c+'"/><line x1="75" y1="54" x2="75" y2="88" stroke="#fff" stroke-width="5"/><polyline points="75,88 52,102 52,132" fill="none" stroke="#fff" stroke-width="5"/><polyline points="75,88 98,102 98,132" fill="none" stroke="#fff" stroke-width="5"/>',
+      front2:'<circle cx="75" cy="66" r="9" fill="'+c+'"/><line x1="75" y1="76" x2="75" y2="98" stroke="#fff" stroke-width="5"/><polyline points="75,98 52,110 52,132" fill="none" stroke="#fff" stroke-width="5"/><polyline points="75,98 98,110 98,132" fill="none" stroke="#fff" stroke-width="5"/>'
+    },
+    lunge: {
+      side:'<circle cx="88" cy="46" r="8" fill="'+c+'"/><polyline points="84,54 58,86 88,92 84,132" fill="none" stroke="#fff" stroke-width="5"/><line x1="84" y1="58" x2="112" y2="62" stroke="'+c+'" stroke-width="4"/>',
+      side2:'<circle cx="88" cy="66" r="8" fill="'+c+'"/><polyline points="84,74 50,96 96,104 96,132" fill="none" stroke="#fff" stroke-width="5"/><line x1="84" y1="78" x2="112" y2="82" stroke="'+c+'" stroke-width="4"/>',
+      front:'<circle cx="75" cy="44" r="9" fill="'+c+'"/><line x1="75" y1="54" x2="75" y2="88" stroke="#fff" stroke-width="5"/><polyline points="75,88 52,102 52,132" fill="none" stroke="#fff" stroke-width="5"/><polyline points="75,88 98,102 98,132" fill="none" stroke="#fff" stroke-width="5"/>',
+      front2:'<circle cx="75" cy="64" r="9" fill="'+c+'"/><line x1="75" y1="74" x2="75" y2="96" stroke="#fff" stroke-width="5"/><polyline points="75,96 48,108 48,132" fill="none" stroke="#fff" stroke-width="5"/><polyline points="75,96 104,108 104,132" fill="none" stroke="#fff" stroke-width="5"/>'
+    },
+    hinge: {
+      side:'<circle cx="100" cy="60" r="8" fill="'+c+'"/><line x1="95" y1="66" x2="60" y2="90" stroke="#fff" stroke-width="5"/><line x1="60" y1="90" x2="60" y2="130" stroke="#fff" stroke-width="5"/><line x1="80" y1="78" x2="80" y2="110" stroke="'+c+'" stroke-width="4"/>',
+      side2:'<circle cx="112" cy="76" r="8" fill="'+c+'"/><line x1="106" y1="80" x2="60" y2="100" stroke="#fff" stroke-width="5"/><line x1="60" y1="100" x2="60" y2="130" stroke="#fff" stroke-width="5"/><line x1="90" y1="88" x2="90" y2="120" stroke="'+c+'" stroke-width="4"/>',
+      front:'<circle cx="75" cy="48" r="9" fill="'+c+'"/><line x1="75" y1="58" x2="75" y2="98" stroke="#fff" stroke-width="5"/><line x1="60" y1="70" x2="60" y2="110" stroke="'+c+'" stroke-width="4"/><line x1="90" y1="70" x2="90" y2="110" stroke="'+c+'" stroke-width="4"/>',
+      front2:'<circle cx="75" cy="64" r="9" fill="'+c+'"/><line x1="75" y1="74" x2="75" y2="104" stroke="#fff" stroke-width="5"/><line x1="55" y1="80" x2="55" y2="115" stroke="'+c+'" stroke-width="4"/><line x1="95" y1="80" x2="95" y2="115" stroke="'+c+'" stroke-width="4"/>'
+    },
+    curl: {
+      side:'<circle cx="75" cy="46" r="8" fill="'+c+'"/><line x1="75" y1="54" x2="75" y2="125" stroke="#fff" stroke-width="5"/><polyline points="75,60 90,85 100,80" fill="none" stroke="'+c+'" stroke-width="4"/><rect x="96" y="74" width="16" height="7" rx="2" fill="'+c+'"/>',
+      side2:'<circle cx="75" cy="46" r="8" fill="'+c+'"/><line x1="75" y1="54" x2="75" y2="125" stroke="#fff" stroke-width="5"/><polyline points="75,60 88,58 80,44" fill="none" stroke="'+c+'" stroke-width="4"/><rect x="72" y="38" width="16" height="7" rx="2" fill="'+c+'"/>',
+      front:'<circle cx="75" cy="42" r="9" fill="'+c+'"/><line x1="75" y1="52" x2="75" y2="125" stroke="#fff" stroke-width="5"/><line x1="75" y1="60" x2="55" y2="90" stroke="'+c+'" stroke-width="4"/><line x1="75" y1="60" x2="95" y2="90" stroke="'+c+'" stroke-width="4"/>',
+      front2:'<circle cx="75" cy="42" r="9" fill="'+c+'"/><line x1="75" y1="52" x2="75" y2="125" stroke="#fff" stroke-width="5"/><line x1="75" y1="60" x2="52" y2="66" stroke="'+c+'" stroke-width="4"/><line x1="75" y1="60" x2="98" y2="66" stroke="'+c+'" stroke-width="4"/>'
+    },
+    abs: {
+      side:'<line x1="15" y1="125" x2="135" y2="125" stroke="#2a303d" stroke-width="3"/><circle cx="32" cy="114" r="8" fill="'+c+'"/><line x1="40" y1="118" x2="82" y2="118" stroke="#fff" stroke-width="5"/><line x1="82" y1="118" x2="96" y2="68" stroke="'+c+'" stroke-width="5"/>',
+      side2:'<line x1="15" y1="125" x2="135" y2="125" stroke="#2a303d" stroke-width="3"/><circle cx="50" cy="90" r="8" fill="'+c+'"/><line x1="58" y1="96" x2="90" y2="106" stroke="#fff" stroke-width="5"/><line x1="90" y1="106" x2="96" y2="68" stroke="'+c+'" stroke-width="5"/>',
+      front:'<circle cx="75" cy="95" r="9" fill="'+c+'"/><line x1="65" y1="115" x2="65" y2="65" stroke="'+c+'" stroke-width="5"/><line x1="85" y1="115" x2="85" y2="65" stroke="'+c+'" stroke-width="5"/>',
+      front2:'<circle cx="75" cy="95" r="9" fill="'+c+'"/><line x1="60" y1="115" x2="68" y2="60" stroke="'+c+'" stroke-width="5"/><line x1="90" y1="115" x2="82" y2="60" stroke="'+c+'" stroke-width="5"/>'
+    },
+    plank: {
+      side:'<line x1="15" y1="125" x2="135" y2="125" stroke="#2a303d" stroke-width="3"/><circle cx="112" cy="92" r="8" fill="'+c+'"/><line x1="105" y1="98" x2="40" y2="118" stroke="#fff" stroke-width="5"/><line x1="100" y1="100" x2="100" y2="125" stroke="'+c+'" stroke-width="4"/>',
+      side2:'<line x1="15" y1="125" x2="135" y2="125" stroke="#2a303d" stroke-width="3"/><circle cx="112" cy="90" r="8" fill="'+c+'"/><line x1="105" y1="96" x2="40" y2="116" stroke="#fff" stroke-width="5"/><line x1="100" y1="98" x2="100" y2="125" stroke="'+c+'" stroke-width="4"/>',
+      front:'<circle cx="75" cy="70" r="9" fill="'+c+'"/><line x1="45" y1="85" x2="105" y2="85" stroke="#fff" stroke-width="6"/><line x1="45" y1="85" x2="40" y2="118" stroke="'+c+'" stroke-width="4"/><line x1="105" y1="85" x2="110" y2="118" stroke="'+c+'" stroke-width="4"/>',
+      front2:'<circle cx="75" cy="68" r="9" fill="'+c+'"/><line x1="45" y1="83" x2="105" y2="83" stroke="#fff" stroke-width="6"/><line x1="45" y1="83" x2="40" y2="118" stroke="'+c+'" stroke-width="4"/><line x1="105" y1="83" x2="110" y2="118" stroke="'+c+'" stroke-width="4"/>'
+    },
+    pullup: {
+      side:'<line x1="20" y1="20" x2="130" y2="20" stroke="#2a303d" stroke-width="3"/><circle cx="75" cy="55" r="8" fill="'+c+'"/><line x1="75" y1="63" x2="75" y2="115" stroke="#fff" stroke-width="5"/><line x1="75" y1="30" x2="60" y2="20" stroke="'+c+'" stroke-width="4"/><line x1="75" y1="30" x2="90" y2="20" stroke="'+c+'" stroke-width="4"/>',
+      side2:'<line x1="20" y1="20" x2="130" y2="20" stroke="#2a303d" stroke-width="3"/><circle cx="75" cy="40" r="8" fill="'+c+'"/><line x1="75" y1="48" x2="75" y2="110" stroke="#fff" stroke-width="5"/><line x1="75" y1="28" x2="58" y2="20" stroke="'+c+'" stroke-width="4"/><line x1="75" y1="28" x2="92" y2="20" stroke="'+c+'" stroke-width="4"/>',
+      front:'<line x1="20" y1="20" x2="130" y2="20" stroke="#2a303d" stroke-width="3"/><circle cx="75" cy="55" r="9" fill="'+c+'"/><line x1="75" y1="64" x2="75" y2="118" stroke="#fff" stroke-width="5"/><line x1="50" y1="20" x2="58" y2="42" stroke="'+c+'" stroke-width="4"/><line x1="100" y1="20" x2="92" y2="42" stroke="'+c+'" stroke-width="4"/>',
+      front2:'<line x1="20" y1="20" x2="130" y2="20" stroke="#2a303d" stroke-width="3"/><circle cx="75" cy="38" r="9" fill="'+c+'"/><line x1="75" y1="46" x2="75" y2="112" stroke="#fff" stroke-width="5"/><line x1="50" y1="20" x2="56" y2="34" stroke="'+c+'" stroke-width="4"/><line x1="100" y1="20" x2="94" y2="34" stroke="'+c+'" stroke-width="4"/>'
+    },
+    bridge: {
+      side:'<line x1="15" y1="125" x2="135" y2="125" stroke="#2a303d" stroke-width="3"/><circle cx="28" cy="106" r="8" fill="'+c+'"/><polyline points="36,110 70,100 100,116 120,125" fill="none" stroke="#fff" stroke-width="5"/>',
+      side2:'<line x1="15" y1="125" x2="135" y2="125" stroke="#2a303d" stroke-width="3"/><circle cx="28" cy="106" r="8" fill="'+c+'"/><polyline points="36,110 70,80 100,104 120,125" fill="none" stroke="#fff" stroke-width="5"/>',
+      front:'<circle cx="75" cy="95" r="9" fill="'+c+'"/><line x1="75" y1="105" x2="75" y2="125" stroke="#fff" stroke-width="5"/><line x1="75" y1="105" x2="40" y2="125" stroke="'+c+'" stroke-width="4"/><line x1="75" y1="105" x2="110" y2="125" stroke="'+c+'" stroke-width="4"/>',
+      front2:'<circle cx="75" cy="80" r="9" fill="'+c+'"/><line x1="75" y1="90" x2="75" y2="125" stroke="#fff" stroke-width="5"/><line x1="75" y1="90" x2="40" y2="125" stroke="'+c+'" stroke-width="4"/><line x1="75" y1="90" x2="110" y2="125" stroke="'+c+'" stroke-width="4"/>'
+    },
+    stretch: {
+      side:'<line x1="15" y1="125" x2="135" y2="125" stroke="#2a303d" stroke-width="3"/><circle cx="95" cy="95" r="8" fill="'+c+'"/><polyline points="88,102 55,118 125,118" fill="none" stroke="#fff" stroke-width="5"/><line x1="88" y1="102" x2="120" y2="114" stroke="'+c+'" stroke-width="4"/>',
+      side2:'<line x1="15" y1="125" x2="135" y2="125" stroke="#2a303d" stroke-width="3"/><circle cx="105" cy="105" r="8" fill="'+c+'"/><polyline points="98,112 55,120 125,120" fill="none" stroke="#fff" stroke-width="5"/><line x1="98" y1="112" x2="128" y2="118" stroke="'+c+'" stroke-width="4"/>',
+      front:'<circle cx="75" cy="68" r="9" fill="'+c+'"/><line x1="75" y1="78" x2="75" y2="112" stroke="#fff" stroke-width="5"/><line x1="75" y1="112" x2="22" y2="122" stroke="'+c+'" stroke-width="5"/><line x1="75" y1="112" x2="128" y2="122" stroke="'+c+'" stroke-width="5"/>',
+      front2:'<circle cx="75" cy="80" r="9" fill="'+c+'"/><line x1="75" y1="90" x2="75" y2="116" stroke="#fff" stroke-width="5"/><line x1="75" y1="116" x2="22" y2="124" stroke="'+c+'" stroke-width="5"/><line x1="75" y1="116" x2="128" y2="124" stroke="'+c+'" stroke-width="5"/>'
+    },
+    stand: {
+      side:'<circle cx="75" cy="40" r="9" fill="'+c+'"/><line x1="75" y1="50" x2="75" y2="105" stroke="#fff" stroke-width="5"/><line x1="75" y1="60" x2="45" y2="90" stroke="'+c+'" stroke-width="4"/><line x1="75" y1="60" x2="105" y2="90" stroke="'+c+'" stroke-width="4"/><line x1="75" y1="105" x2="60" y2="128" stroke="#fff" stroke-width="5"/><line x1="75" y1="105" x2="90" y2="128" stroke="#fff" stroke-width="5"/>',
+      side2:'<circle cx="75" cy="40" r="9" fill="'+c+'"/><line x1="75" y1="50" x2="75" y2="105" stroke="#fff" stroke-width="5"/><line x1="75" y1="60" x2="50" y2="40" stroke="'+c+'" stroke-width="4"/><line x1="75" y1="60" x2="100" y2="40" stroke="'+c+'" stroke-width="4"/><line x1="75" y1="105" x2="60" y2="128" stroke="#fff" stroke-width="5"/><line x1="75" y1="105" x2="90" y2="128" stroke="#fff" stroke-width="5"/>',
+      front:'<circle cx="75" cy="40" r="9" fill="'+c+'"/><line x1="75" y1="50" x2="75" y2="105" stroke="#fff" stroke-width="5"/><line x1="75" y1="60" x2="40" y2="60" stroke="'+c+'" stroke-width="4"/><line x1="75" y1="60" x2="110" y2="60" stroke="'+c+'" stroke-width="4"/><line x1="75" y1="105" x2="60" y2="128" stroke="#fff" stroke-width="5"/><line x1="75" y1="105" x2="90" y2="128" stroke="#fff" stroke-width="5"/>',
+      front2:'<circle cx="75" cy="40" r="9" fill="'+c+'"/><line x1="75" y1="50" x2="75" y2="105" stroke="#fff" stroke-width="5"/><line x1="75" y1="60" x2="40" y2="90" stroke="'+c+'" stroke-width="4"/><line x1="75" y1="60" x2="110" y2="90" stroke="'+c+'" stroke-width="4"/><line x1="75" y1="105" x2="60" y2="128" stroke="#fff" stroke-width="5"/><line x1="75" y1="105" x2="90" y2="128" stroke="#fff" stroke-width="5"/>'
+    }
+  };
+  var set = poses[animType] || poses.press;
+  var body = set[view] || set.side;
+  var body2 = set[view + "2"] || set.side2 || body;
+  return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 150 150" style="flex-shrink:0;overflow:visible">' +
+    '<style>@keyframes kf_{view} {0%,49%{opacity:1}50%,100%{opacity:0}} @keyframes kf2_{view} {0%,49%{opacity:0}50%,100%{opacity:1}}</style>' +
+    '<g class="ex-body">' +
+      '<g style="animation:kf_' + view + ' 1.1s steps(1,end) infinite">' + body + '</g>' +
+      '<g style="animation:kf2_' + view + ' 1.1s steps(1,end) infinite">' + body2 + '</g>' +
+    '</g></svg>';
+}
+
+var DEFAULT_WARMUP = ["ex_39","ex_40"];
+var DEFAULT_STRETCH = ["ex_31","ex_32","ex_33","ex_34","ex_35","ex_36","ex_37"];
+var DEFAULT_DAYS = [
+  { id: "d1", name: "День 1: Грудь + Спина + Пресс", rounds: 4, items: ["ex_2","ex_8","ex_24"] },
+  { id: "d2", name: "День 2: Плечи + Ноги + Кор", rounds: 4, items: ["ex_11","ex_19","ex_27"] },
+  { id: "d3", name: "День 3: Верх + Плечи + Пресс", rounds: 4, items: ["ex_5","ex_9","ex_12","ex_26"] },
+  { id: "d4", name: "День 4: Ноги + Верх спины + Пресс", rounds: 4, items: ["ex_18","ex_13","ex_29"] }
+];
+
+var INITIAL_STATE = {
+  activeProfile: "timur",
+  calMode: "week",
+  patches: [
+    { ver: "v1.1", date: "12.12.2026", note: "Починены nav и синтаксис; добавлена анимация 2 кадра и переключатель неделя/месяц; каталог расширен до 100 упражнений." }
+  ],
+  profiles: {
+    timur: {
+      name: "Тимур", avatar: "⚡", accent: "#00e5ff", theme: "amoled",
+      cWarmup: "#f59e0b", cStrength: "#00e5ff", cStretch: "#10b981",
+      prepSec: 15, restSec: 75, dumbbellKg: 10, nextDayIdx: 1,
+      days: JSON.parse(JSON.stringify(DEFAULT_DAYS)),
+      warmup: DEFAULT_WARMUP.slice(), stretch: DEFAULT_STRETCH.slice(),
+      history: {
+        "2026-12-12": {
+          warmup: true, strength: true, stretch: true,
+          dayName: "День 1: Грудь + Спина + Пресс",
+          totalReps: 149, duration: "35:17", kcal: 196, avgHr: 123, maxHr: 152,
+          details: [
+            { name: "Отжимания с ногами на диване", sets: [15,12,12,10] },
+            { name: "Тяга двух гантелей в наклоне (10 кг)", sets: [15,15,12,11] },
+            { name: "Подъем прямых ног лежа на полу", sets: [15,12,10,10] }
+          ]
+        }
+      },
+      photos: []
+    },
+    nastya: {
+      name: "Настя", avatar: "🌸", accent: "#f472b6", theme: "amoled",
+      cWarmup: "#f59e0b", cStrength: "#f472b6", cStretch: "#10b981",
+      prepSec: 15, restSec: 60, dumbbellKg: 4, nextDayIdx: 0,
+      days: [
+        { id: "n1", name: "День 1: Тонус + Ягодицы + Пресс", rounds: 3, items: ["ex_23","ex_20","ex_26"] },
+        { id: "n2", name: "День 2: Спина + Осанка + Растяжка", rounds: 3, items: ["ex_10","ex_22","ex_34"] }
+      ],
+      warmup: DEFAULT_WARMUP.slice(), stretch: DEFAULT_STRETCH.slice(),
+      history: {}, photos: []
+    }
+  }
+};
+
+var state = JSON.parse(localStorage.getItem("fit_tn_v1")) || INITIAL_STATE;
+if (!state.calMode) state.calMode = "week";
+function saveState() { localStorage.setItem("fit_tn_v1", JSON.stringify(state)); }
+function curProf() { return state.profiles[state.activeProfile]; }
+function getEx(id) { return EXERCISES.find(function(e) { return e.id === id; }) || EXERCISES[0]; }
+
+var run = null;
+var timerInt = null;
+var curView = "side";
+var selDate = "2026-12-12";
+
+function beep() {
+  try {
+    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var osc = ctx.createOscillator();
+    osc.frequency.value = 660;
+    osc.connect(ctx.destination);
+    osc.start();
+    setTimeout(function() { osc.stop(); }, 160);
+  } catch (e) {}
+}
+
+function applyTheme() {
+  var p = curProf();
+  var r = document.documentElement.style;
+  r.setProperty("--accent", p.accent);
+  r.setProperty("--c-warmup", p.cWarmup);
+  r.setProperty("--c-strength", p.cStrength);
+  r.setProperty("--c-stretch", p.cStretch);
+  if (p.theme === "light") {
+    r.setProperty("--bg", "#f4f6fa"); r.setProperty("--card", "#ffffff");
+    r.setProperty("--card2", "#e9edf5"); r.setProperty("--border", "#d0d7e3");
+    r.setProperty("--text", "#111827"); r.setProperty("--muted", "#6b7280");
+  } else if (p.theme === "neon") {
+    r.setProperty("--bg", "#070514"); r.setProperty("--card", "#110d29");
+    r.setProperty("--card2", "#1a143d"); r.setProperty("--border", "#31266b");
+    r.setProperty("--text", "#f5f3ff"); r.setProperty("--muted", "#a5b4fc");
+  } else {
+    r.setProperty("--bg", "#000000"); r.setProperty("--card", "#0c0d10");
+    r.setProperty("--card2", "#14161c"); r.setProperty("--border", "#222630");
+    r.setProperty("--text", "#f3f5f8"); r.setProperty("--muted", "#8a93a6");
+  }
+  document.getElementById("topAvatar").textContent = p.avatar;
+  document.getElementById("topName").textContent = p.name;
+  var d = p.days[p.nextDayIdx] || p.days[0];
+  document.getElementById("topStatus").textContent = d ? d.name.split(":")[0] + " • Очередь" : "";
+}
+
+function toggleProfile() {
+  state.activeProfile = state.activeProfile === "timur" ? "nastya" : "timur";
+  saveState();
+  initAll();
+}
+
+function switchTab(name) {
+  var panes = document.querySelectorAll(".tab-pane");
+  for (var i = 0; i < panes.length; i++) panes[i].classList.remove("active");
+  document.getElementById("tab-" + name).classList.add("active");
+  var btns = document.querySelectorAll(".nav-btn");
+  for (var j = 0; j < btns.length; j++) {
+    btns[j].classList.toggle("active", btns[j].getAttribute("data-tab") === name);
+  }
+  if (name === "workout") renderWorkoutIdle();
+  if (name === "calendar") renderCalendar();
+  if (name === "builder") renderBuilder();
+  if (name === "settings") renderSettings();
+}
+
+function renderWorkoutIdle() {
+  var p = curProf();
+  var sel = document.getElementById("daySelect");
+  sel.innerHTML = p.days.map(function(d, idx) {
+    return "<option value='" + idx + "'" + (idx === p.nextDayIdx ? " selected" : "") + ">" + d.name + "</option>";
+  }).join("");
+  var d = p.days[p.nextDayIdx] || p.days[0];
+  var firstEx = d && d.items.length ? getEx(d.items[0]) : EXERCISES[0];
+  document.getElementById("previewAnim").innerHTML =
+    renderAnimSVG(firstEx.anim, "side", false) +
+    "<div style='font-size:12px;color:var(--muted);margin-top:4px'>" + (d ? d.rounds + " круга • " + d.items.length + " упр." : "") + "</div>";
+
+  var drawer = document.getElementById("drawerBody");
+  drawer.innerHTML = (d ? d.items : []).map(function(id) {
+    var ex = getEx(id);
+    return "<div class='mini-item'>" + renderAnimSVG(ex.anim, "side", true) +
+      "<div><div style='font-weight:700;font-size:13px'>" + ex.name + "</div>" +
+      "<div style='font-size:11px;color:var(--muted)'>" + ex.def + (ex.type === "reps" ? " повт." : " сек") + "</div></div></div>";
+  }).join("");
+}
+
+function selectDay(idx) {
+  curProf().nextDayIdx = parseInt(idx, 10) || 0;
+  saveState(); applyTheme(); renderWorkoutIdle();
+}
+
+function toggleDrawer() {
+  var b = document.getElementById("drawerBody");
+  var open = b.classList.toggle("open");
+  document.getElementById("drawerArrow").textContent = open ? "▲" : "▼";
+}
+
+function startStage(stage) {
+  var p = curProf();
+  var d = p.days[p.nextDayIdx] || p.days[0];
+  var list = stage === "warmup" ? p.warmup : (stage === "stretch" ? p.stretch : d.items);
+  if (!run) {
+    run = { startTs: Date.now(), warmup: false, strength: false, stretch: false, repsTotal: 0, details: {} };
+  }
+  run.stage = stage;
+  run.list = list.slice();
+  run.rounds = stage === "strength" ? (d.rounds || 4) : 1;
+  run.round = 1; run.idx = 0; run.phase = "prep";
+  document.getElementById("workout-idle").style.display = "none";
+  document.getElementById("workout-active").style.display = "block";
+  document.getElementById("bottomNav").classList.add("hidden");
+  nextStep();
+}
+
+function nextStep() {
+  clearInterval(timerInt);
+  var p = curProf();
+  var ex = getEx(run.list[run.idx]);
+  var box = document.getElementById("workout-active");
+
+  if (run.phase === "prep") {
+    var left = p.prepSec, total = p.prepSec;
+    if (total <= 0) { run.phase = "work"; nextStep(); return; }
+    box.innerHTML = "<div class='card' style='text-align:center'>" +
+      "<div style='font-size:12px;color:var(--muted)'>Подготовка • Круг " + run.round + "/" + run.rounds + "</div>" +
+      "<div style='font-size:18px;font-weight:800;margin:6px 0'>" + ex.name + "</div>" +
+      "<div class='cnt-val' id='tVal'>" + left + "с</div>" +
+      "<div class='progress-track'><div class='progress-fill' id='tBar'></div></div>" +
+      "<button class='btn btn-accent' style='width:100%' onclick='skipPrep()'>Пропустить паузу</button></div>";
+    timerInt = setInterval(function() {
+      left--;
+      var el = document.getElementById("tVal"), bar = document.getElementById("tBar");
+      if (el) el.textContent = left + "с";
+      if (bar) bar.style.width = (((total - left) / total) * 100) + "%";
+      if (left <= 0) { clearInterval(timerInt); beep(); run.phase = "work"; nextStep(); }
+    }, 1000);
+    return;
+  }
+
+  var techHtml = ex.tech.split("\n").map(function(line) {
+    return "<p class='tech-line'>• " + line + "</p>";
+  }).join("");
+
+  var animHtml = "<div class='anim-box'>" +
+    "<div class='view-toggle'>" +
+    "<button class='view-btn " + (curView === "side" ? "active" : "") + "' onclick='setView(\"side\")'>Сбоку</button>" +
+    "<button class='view-btn " + (curView === "front" ? "active" : "") + "' onclick='setView(\"front\")'>Спереди</button>" +
+    "</div>" + renderAnimSVG(ex.anim, curView, false) + "</div>";
+
+  if (ex.type === "time") {
+    var tLeft = ex.def, tTot = ex.def;
+    box.innerHTML = "<div class='card'>" +
+      "<div class='row'><span style='font-size:12px;color:var(--accent);font-weight:700'>Круг " + run.round + "/" + run.rounds + "</span>" +
+      "<button class='btn btn-sm' onclick='abortWorkout()'>Выйти</button></div>" +
+      "<h3 style='margin:6px 0 8px'>" + ex.name + "</h3>" + animHtml +
+      "<div class='tech-box'>" + techHtml + "</div>" +
+      "<div class='cnt-val' id='wVal'>" + tLeft + "с</div>" +
+      "<div class='progress-track'><div class='progress-fill' id='wBar'></div></div>" +
+      "<button class='btn btn-accent' style='width:100%' onclick='completeEx(0)'>Готово →</button></div>";
+    timerInt = setInterval(function() {
+      tLeft--;
+      var el = document.getElementById("wVal"), bar = document.getElementById("wBar");
+      if (el) el.textContent = tLeft + "с";
+      if (bar) bar.style.width = (((tTot - tLeft) / tTot) * 100) + "%";
+      if (tLeft <= 0) { clearInterval(timerInt); beep(); completeEx(0); }
+    }, 1000);
+  } else {
+    box.innerHTML = "<div class='card'>" +
+      "<div class='row'><span style='font-size:12px;color:var(--accent);font-weight:700'>Круг " + run.round + "/" + run.rounds + "</span>" +
+      "<button class='btn btn-sm' onclick='abortWorkout()'>Выйти</button></div>" +
+      "<h3 style='margin:6px 0 8px'>" + ex.name + "</h3>" + animHtml +
+      "<div class='tech-box'>" + techHtml + "</div>" +
+      "<div class='counter-wrap'>" +
+      "<button class='cnt-btn' onclick='chgReps(-1)'>−</button>" +
+      "<div class='cnt-val' id='rVal'>" + ex.def + "</div>" +
+      "<button class='cnt-btn' onclick='chgReps(1)'>+</button>" +
+      "</div>" +
+      "<button class='btn btn-accent' style='width:100%;font-size:16px' onclick='okReps()'>ОК • Далее</button></div>";
+  }
+}
+
+function skipPrep() { run.phase = "work"; nextStep(); }
+function setView(v) { curView = v; nextStep(); }
+function chgReps(d) { var v = document.getElementById("rVal"); v.textContent = Math.max(1, parseInt(v.textContent, 10) + d); }
+function okReps() { completeEx(parseInt(document.getElementById("rVal").textContent, 10)); }
+
+function completeEx(reps) {
+  clearInterval(timerInt);
+  var ex = getEx(run.list[run.idx]);
+  if (reps > 0) {
+    run.repsTotal += reps;
+    if (!run.details[ex.name]) run.details[ex.name] = [];
+    run.details[ex.name].push(reps);
+  }
+  run.idx++;
+  if (run.idx < run.list.length) { run.phase = "prep"; nextStep(); return; }
+  if (run.round < run.rounds) { run.round++; run.idx = 0; startRest(); return; }
+  run[run.stage] = true;
+  showStageTransition();
+}
+
+function startRest() {
+  var p = curProf();
+  var rLeft = p.restSec, rTot = p.restSec;
+  var box = document.getElementById("workout-active");
+  box.innerHTML = "<div class='card' style='text-align:center'>" +
+    "<div style='font-size:13px;color:var(--muted)'>Отдых перед кругом " + run.round + " из " + run.rounds + "</div>" +
+    "<div class='cnt-val' id='restVal'>" + rLeft + "с</div>" +
+    "<div class='progress-track'><div class='progress-fill' id='restBar'></div></div>" +
+    "<button class='btn btn-accent' style='width:100%' onclick='skipPrep()'>Начать круг сейчас</button></div>";
+  timerInt = setInterval(function() {
+    rLeft--;
+    var el = document.getElementById("restVal"), bar = document.getElementById("restBar");
+    if (el) el.textContent = rLeft + "с";
+    if (bar) bar.style.width = (((rTot - rLeft) / rTot) * 100) + "%";
+    if (rLeft <= 0) { clearInterval(timerInt); beep(); run.phase = "work"; nextStep(); }
+  }, 1000);
+}
+
+function showStageTransition() {
+  var box = document.getElementById("workout-active");
+  if (run.stage === "warmup") {
+    box.innerHTML = "<div class='card' style='text-align:center'>" +
+      "<h3 style='margin:0 0 8px'>Зарядка выполнена!</h3>" +
+      "<p style='color:var(--muted);font-size:14px;margin:0 0 14px'>Что делаем дальше?</p>" +
+      "<div style='display:flex;flex-direction:column;gap:8px'>" +
+      "<button class='btn' style='border-color:var(--c-strength);color:var(--c-strength)' onclick='startStage(\"strength\")'>Начать тренировку</button>" +
+      "<button class='btn' style='border-color:var(--c-stretch);color:var(--c-stretch)' onclick='startStage(\"stretch\")'>Перейти к растяжке</button>" +
+      "<button class='btn' onclick='finishSession()'>Завершить</button>" +
+      "</div></div>";
+  } else if (run.stage === "strength") {
+    box.innerHTML = "<div class='card' style='text-align:center'>" +
+      "<h3 style='margin:0 0 8px'>Силовая завершена!</h3>" +
+      "<p style='color:var(--muted);font-size:14px;margin:0 0 14px'>Перейти к автоматической растяжке?</p>" +
+      "<div style='display:grid;grid-template-columns:1fr 1fr;gap:8px'>" +
+      "<button class='btn' style='border-color:#10b981;color:#10b981' onclick='startStage(\"stretch\")'>✓ Да, растяжка</button>" +
+      "<button class='btn' style='border-color:#ef4444;color:#ef4444' onclick='finishSession()'>✕ Завершить</button>" +
+      "</div></div>";
+  } else { finishSession(); }
+}
+
+function finishSession() {
+  var sec = Math.max(1, Math.round((Date.now() - run.startTs) / 1000));
+  var mins = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+  var box = document.getElementById("workout-active");
+  box.innerHTML = "<div class='card'>" +
+    "<h3 style='margin:0 0 10px'>Итог тренировки</h3>" +
+    "<div class='row' style='margin-bottom:6px'><span style='color:var(--muted)'>Общее время:</span><b>" + mins + "</b></div>" +
+    "<div class='row' style='margin-bottom:12px'><span style='color:var(--muted)'>Всего повторений:</span><b style='color:var(--accent)'>" + run.repsTotal + "</b></div>" +
+    "<div style='font-size:12px;color:var(--muted);margin-bottom:6px'>Данные с часов Huawei (необязательно):</div>" +
+    "<div style='display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px'>" +
+    "<input type='number' id='inHr' placeholder='Ср. пульс (уд/мин)'>" +
+    "<input type='number' id='inKcal' placeholder='Калории (ккал)'>" +
+    "</div>" +
+    "<button class='btn btn-accent' style='width:100%' onclick='saveSession(\"" + mins + "\")'>Сохранить в календарь</button></div>";
+}
+
+function saveSession(mins) {
+  var p = curProf();
+  var today = new Date().toISOString().slice(0, 10);
+  var prev = p.history[today] || { warmup: false, strength: false, stretch: false, totalReps: 0, details: [] };
+  var d = p.days[p.nextDayIdx] || p.days[0];
+  var detArr = Object.keys(run.details).map(function(k) { return { name: k, sets: run.details[k] }; });
+  p.history[today] = {
+    warmup: prev.warmup || run.warmup,
+    strength: prev.strength || run.strength,
+    stretch: prev.stretch || run.stretch,
+    dayName: d ? d.name : "Тренировка",
+    totalReps: (prev.totalReps || 0) + run.repsTotal,
+    duration: mins,
+    kcal: parseInt(document.getElementById("inKcal").value, 10) || prev.kcal || 0,
+    avgHr: parseInt(document.getElementById("inHr").value, 10) || prev.avgHr || 0,
+    details: detArr.length ? detArr : prev.details
+  };
+  if (run.strength && p.days.length) p.nextDayIdx = (p.nextDayIdx + 1) % p.days.length;
+  saveState();
+  abortWorkout();
+  applyTheme();
+  renderWorkoutIdle();
+}
+
+function abortWorkout() {
+  clearInterval(timerInt);
+  run = null;
+  document.getElementById("workout-active").style.display = "none";
+  document.getElementById("workout-idle").style.display = "block";
+  document.getElementById("bottomNav").classList.remove("hidden");
+}
+
+function renderCalendar() {
+  var p = curProf();
+  var el = document.getElementById("tab-calendar");
+  var dates = [];
+  for (var i = 1; i <= 31; i++) dates.push("2026-12-" + String(i).padStart(2, "0"));
+  var grid = dates.map(function(dt) {
+    var h = p.history[dt] || {};
+    var dayNum = parseInt(dt.slice(8), 10);
+    return "<div class='cal-day " + (dt === selDate ? "selected" : "") + "' data-dt='" + dt + "' onclick='pickDate(\"" + dt + "\")'>" +
+      "<div style='font-size:12px;font-weight:700'>" + dayNum + "</div>" +
+      "<div class='dots'>" +
+      "<span class='dot " + (h.warmup ? "on" : "") + "' style='background:var(--c-warmup)'></span>" +
+      "<span class='dot " + (h.strength ? "on" : "") + "' style='background:var(--c-strength)'></span>" +
+      "<span class='dot " + (h.stretch ? "on" : "") + "' style='background:var(--c-stretch)'></span>" +
+      "</div></div>";
+  }).join("");
+
+  var info = p.history[selDate];
+  var infoHtml = info ?
+    "<div style='font-weight:700;margin-bottom:4px'>" + info.dayName + "</div>" +
+    "<div style='font-size:12px;color:var(--muted);margin-bottom:8px'>Время: " + info.duration + " • Повторений: <b>" + info.totalReps + "</b>" +
+    (info.kcal ? " • " + info.kcal + " ккал" : "") + (info.avgHr ? " • Пульс " + info.avgHr : "") + "</div>" +
+    (info.details || []).map(function(x) {
+      return "<div style='font-size:12px;margin-bottom:3px'>• " + x.name + ": <b>" + x.sets.join(" → ") + "</b></div>";
+    }).join("") :
+    "<div style='font-size:13px;color:var(--muted)'>За " + selDate + " записей пока нет.</div>";
+
+  var photosHtml = (p.photos || []).map(function(ph) {
+    return "<div style='position:relative'><img src='" + ph.src + "' style='width:100%;height:110px;object-fit:cover;border-radius:10px;border:1px solid var(--border)'><div style='font-size:10px;color:var(--muted);text-align:center;margin-top:2px'>" + ph.date + "</div></div>";
+  }).join("");
+
+  var toggleLabel = state.calMode === "week" ? "Весь месяц ▼" : "Неделя ▲";
+  el.innerHTML = "<div class='card'>" +
+    "<div class='row' style='margin-bottom:8px'><b>Декабрь 2026</b>" +
+    "<button class='btn btn-sm' onclick='toggleCalMode()'>" + toggleLabel + "</button></div>" +
+    "<div class='row' style='margin-bottom:8px;font-size:11px;font-weight:700;justify-content:flex-start;gap:12px'>" +
+    "<span style='color:var(--c-warmup)'>● Зарядка</span>" +
+    "<span style='color:var(--c-strength)'>● Силовая</span>" +
+    "<span style='color:var(--c-stretch)'>● Растяжка</span>" +
+    "</div>" +
+    "<div class='cal-grid'>" + grid + "</div></div>" +
+    "<div class='card'>" + infoHtml + "</div>" +
+    "<div class='card'><div class='row' style='margin-bottom:8px'><b>Фотоотчеты (Было / Стало)</b>" +
+    "<label class='btn btn-sm btn-accent'>+ Фото<input type='file' accept='image/*' style='display:none' onchange='addPhoto(this)'></label></div>" +
+    "<div style='display:grid;grid-template-columns:1fr 1fr;gap:8px'>" + (photosHtml || "<div style='font-size:12px;color:var(--muted);grid-column:1/-1'>Загрузи первое фото для отслеживания формы.</div>") + "</div></div>";
+
+  applyCalendarMode();
+}
+
+function applyCalendarMode() {
+  var cells = document.querySelectorAll("#tab-calendar .cal-day");
+  if (!cells.length) return;
+  var sel = new Date(selDate + "T00:00:00");
+  var weekStart = new Date(sel); weekStart.setDate(sel.getDate() - ((sel.getDay() + 6) % 7));
+  var weekEnd = new Date(weekStart); weekEnd.setDate(weekStart.getDate() + 6);
+  for (var i = 0; i < cells.length; i++) {
+    var dt = cells[i].getAttribute("data-dt");
+    var d = new Date(dt + "T00:00:00");
+    cells[i].style.display = (state.calMode === "week" && (d < weekStart || d > weekEnd)) ? "none" : "";
+  }
+}
+
+function toggleCalMode() {
+  state.calMode = state.calMode === "week" ? "month" : "week";
+  saveState();
+  renderCalendar();
+}
+
+function pickDate(dt) { selDate = dt; renderCalendar(); }
+
+function addPhoto(input) {
+  if (!input.files || !input.files[0]) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    curProf().photos.push({ date: new Date().toLocaleDateString("ru-RU"), src: e.target.result });
+    saveState();
+    renderCalendar();
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+
+function renderBuilder() {
+  var p = curProf();
+  var el = document.getElementById("tab-builder");
+  var html = "<div class='card'><div class='row'><b>Планы профиля: " + p.name + "</b>" +
+    "<button class='btn btn-sm btn-accent' onclick='addNewDay()'>+ Новый день</button></div></div>";
+
+  p.days.forEach(function(d, dIdx) {
+    html += "<div class='card'>" +
+      "<div class='row' style='margin-bottom:8px'>" +
+      "<input value='" + d.name + "' onchange='renameDay(" + dIdx + ",this.value)' style='font-weight:700'>" +
+      "<button class='btn btn-sm' onclick='openCatalog(" + dIdx + ")'>+ Упр.</button>" +
+      "</div>";
+    d.items.forEach(function(exId, iIdx) {
+      var ex = getEx(exId);
+      html += "<div class='mini-item'>" + renderAnimSVG(ex.anim, "side", true) +
+        "<div style='flex:1'><div style='font-size:13px;font-weight:700'>" + ex.name + "</div></div>" +
+        "<button class='btn btn-sm' onclick='delEx(" + dIdx + "," + iIdx + ")'>✕</button></div>";
+    });
+    html += "</div>";
+  });
+  el.innerHTML = html;
+}
+
+function renameDay(dIdx, val) { curProf().days[dIdx].name = val; saveState(); applyTheme(); }
+function delEx(dIdx, iIdx) { curProf().days[dIdx].items.splice(iIdx, 1); saveState(); renderBuilder(); }
+
+function addNewDay() {
+  curProf().days.push({ id: "d_" + Date.now(), name: "Новый тренировочный день", rounds: 4, items: ["ex_1","ex_8","ex_24"] });
+  saveState();
+  renderBuilder();
+}
+
+function openCatalog(dayIdx) {
+  var cats = ["Все","Грудь","Спина","Плечи","Руки","Ноги","Пресс","Турник","Растяжка","Зарядка"];
+  var m = document.getElementById("modalContent");
+  m.innerHTML = "<div class='row' style='margin-bottom:8px'><b>Каталог домашних упражнений</b>" +
+    "<button class='btn btn-sm' onclick='closeModal()'>Закрыть</button></div>" +
+    "<input id='catSearch' placeholder='Поиск упражнения...' oninput='filterCat(" + dayIdx + ")' style='margin-bottom:8px'>" +
+    "<select id='catGroup' onchange='filterCat(" + dayIdx + ")' style='margin-bottom:10px'>" +
+    cats.map(function(c) { return "<option value='" + c + "'>" + c + "</option>"; }).join("") + "</select>" +
+    "<div id='catList'></div>";
+  document.getElementById("modalBox").classList.add("open");
+  filterCat(dayIdx);
+}
+
+function filterCat(dayIdx) {
+  var q = (document.getElementById("catSearch").value || "").toLowerCase();
+  var g = document.getElementById("catGroup").value;
+  var list = EXERCISES.filter(function(e) {
+    return (g === "Все" || e.cat === g) && e.name.toLowerCase().indexOf(q) !== -1;
+  });
+  document.getElementById("catList").innerHTML = list.map(function(ex) {
+    return "<div class='mini-item' style='cursor:pointer' onclick='pickEx(" + dayIdx + ",\"" + ex.id + "\")'>" +
+      renderAnimSVG(ex.anim, "side", true) +
+      "<div><div style='font-size:13px;font-weight:700'>" + ex.name + "</div>" +
+      "<div style='font-size:11px;color:var(--muted)'>" + ex.cat + " • " + ex.def + (ex.type === "reps" ? " раз" : " сек") + "</div></div></div>";
+  }).join("");
+}
+
+function pickEx(dayIdx, exId) {
+  curProf().days[dayIdx].items.push(exId);
+  saveState();
+  closeModal();
+  renderBuilder();
+}
+
+function closeModal() { document.getElementById("modalBox").classList.remove("open"); }
+
+function renderSettings() {
+  var p = curProf();
+  var icons = ["⚡","🔥","💪","🌸","🦋","⭐","🏆","🎯"];
+  var el = document.getElementById("tab-settings");
+  el.innerHTML = "<div class='card'><h4 style='margin:0 0 10px'>Профиль и персонализация</h4>" +
+    "<input value='" + p.name + "' onchange='setProfField(\"name\",this.value)' style='margin-bottom:10px'>" +
+    "<div style='display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px'>" +
+    icons.map(function(ic) {
+      return "<button class='btn btn-sm " + (p.avatar === ic ? "btn-accent" : "") + "' onclick='setProfField(\"avatar\",\"" + ic + "\")'>" + ic + "</button>";
+    }).join("") + "</div>" +
+    "<div class='row' style='margin-bottom:8px'><span>Акцент интерфейса:</span><input type='color' value='" + p.accent + "' onchange='setProfField(\"accent\",this.value)' style='width:54px;height:34px;padding:2px'></div>" +
+    "<div class='row'><span>Тема оформления:</span>" +
+    "<select style='width:auto' onchange='setProfField(\"theme\",this.value)'>" +
+    "<option value='amoled'" + (p.theme === "amoled" ? " selected" : "") + ">AMOLED Черная</option>" +
+    "<option value='light'" + (p.theme === "light" ? " selected" : "") + ">Светлая</option>" +
+    "<option value='neon'" + (p.theme === "neon" ? " selected" : "") + ">Цветная (Неон)</option>" +
+    "</select></div></div>" +
+
+    "<div class='card'><h4 style='margin:0 0 10px'>Таймеры и индикаторы календаря</h4>" +
+    "<div class='row' style='margin-bottom:8px'><span>Подготовка между упр. (сек):</span><input type='number' value='" + p.prepSec + "' onchange='setProfInt(\"prepSec\",this.value)' style='width:80px'></div>" +
+    "<div class='row' style='margin-bottom:8px'><span>Отдых между кругами (сек):</span><input type='number' value='" + p.restSec + "' onchange='setProfInt(\"restSec\",this.value)' style='width:80px'></div>" +
+    "<div class='row' style='margin-bottom:6px'><span>Цвет Зарядки:</span><input type='color' value='" + p.cWarmup + "' onchange='setProfField(\"cWarmup\",this.value)' style='width:54px;height:30px;padding:2px'></div>" +
+    "<div class='row' style='margin-bottom:6px'><span>Цвет Силовой:</span><input type='color' value='" + p.cStrength + "' onchange='setProfField(\"cStrength\",this.value)' style='width:54px;height:30px;padding:2px'></div>" +
+    "<div class='row'><span>Цвет Растяжки:</span><input type='color' value='" + p.cStretch + "' onchange='setProfField(\"cStretch\",this.value)' style='width:54px;height:30px;padding:2px'></div></div>" +
+
+    "<div class='card'><div class='row' style='margin-bottom:8px'><h4 style='margin:0'>Бэкапы и патчи</h4>" +
+    "<button class='btn btn-sm' onclick='showPatchHistory()'>🕒 История</button></div>" +
+    "<textarea id='patchBox' rows='3' placeholder='Вставь JSON-бэкап или патч...' style='margin-bottom:8px'></textarea>" +
+    "<div style='display:grid;grid-template-columns:1fr 1fr;gap:8px'>" +
+    "<button class='btn btn-sm' onclick='exportBackup()'>Скопировать бэкап</button>" +
+    "<button class='btn btn-sm btn-accent' onclick='applyPatch()'>Применить</button>" +
+    "</div></div>";
+}
+
+function setProfField(k, v) { curProf()[k] = v; saveState(); initAll(); }
+function setProfInt(k, v) { curProf()[k] = Math.max(0, parseInt(v, 10) || 0); saveState(); }
+
+function exportBackup() {
+  var txt = JSON.stringify(state);
+  document.getElementById("patchBox").value = txt;
+  if (navigator.clipboard) navigator.clipboard.writeText(txt);
+  alert("Бэкап скопирован и выведен в поле!");
+}
+
+function applyPatch() {
+  var box = document.getElementById("patchBox");
+  var raw = (box && box.value || "").trim();
+  if (!raw) { alert("Поле пустое. Вставь JSON-бэкап или патч."); return; }
+  var obj;
+  try { obj = JSON.parse(raw); }
+  catch (e) { alert("Ошибка JSON: " + e.message); return; }
+  var applied = [];
+  if (obj && obj.profiles) {
+    state = obj;
+    if (!state.calMode) state.calMode = "week";
+    applied.push("полный бэкап состояния");
+  } else if (obj && Array.isArray(obj.addExercises)) {
+    var added = 0;
+    obj.addExercises.forEach(function (x) {
+      if (x && x.id && x.name && !EXERCISES.some(function(e){ return e.id === x.id; })) {
+        EXERCISES.push(x); added++;
+      }
+    });
+    applied.push("упражнений добавлено: " + added);
+    if (obj.note) {
+      state.patches = state.patches || [];
+      state.patches.push({ ver: obj.ver || "патч", date: new Date().toLocaleDateString("ru-RU"), note: obj.note });
+    }
+  } else {
+    alert("Патч не распознан: нужен объект с .profiles (бэкап) или {addExercises:[...]}.");
+    return;
+  }
+  saveState();
+  initAll();
+  alert("Применено: " + applied.join("; ") + ".");
+}
+
+function showPatchHistory() {
+  var m = document.getElementById("modalContent");
+  m.innerHTML = "<div class='row' style='margin-bottom:8px'><b>История обновлений</b><button class='btn btn-sm' onclick='closeModal()'>✕</button></div>" +
+    (state.patches || []).map(function(pt) {
+      return "<div style='padding:8px 0;border-bottom:1px solid var(--border)'><div style='font-weight:700;font-size:13px;color:var(--accent)'>" + pt.ver + " (" + pt.date + ")</div><div style='font-size:12px'>" + pt.note + "</div></div>";
+    }).join("");
+  document.getElementById("modalBox").classList.add("open");
+}
+
+function initAll() {
+  applyTheme();
+  renderWorkoutIdle();
+  renderCalendar();
+  renderBuilder();
+  renderSettings();
+}
+
+initAll();
+</script>
+</body>
+</html>
